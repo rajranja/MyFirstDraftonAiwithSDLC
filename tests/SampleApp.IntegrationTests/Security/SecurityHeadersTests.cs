@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace SampleApp.IntegrationTests.Security;
 
@@ -47,6 +50,16 @@ public sealed class SecurityHeadersTests : IClassFixture<AppFactory>
 
         (Raw(response, "Server") ?? string.Empty).Should().BeEmpty();
         (Raw(response, "X-Powered-By") ?? string.Empty).Should().BeEmpty();
+    }
+
+    // Regression: the in-memory test server has no Kestrel, so the header test above cannot see the Server header
+    // Kestrel adds after middleware runs. Running the real app showed "Server: Kestrel".
+    [Fact]
+    public void Kestrel_IsConfiguredNotToAddServerHeader()
+    {
+        var options = _factory.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
+
+        options.AddServerHeader.Should().BeFalse();
     }
 
     [Fact]

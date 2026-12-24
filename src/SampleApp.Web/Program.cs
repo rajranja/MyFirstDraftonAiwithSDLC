@@ -2,6 +2,9 @@ using SampleApp.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Kestrel writes its own "Server" header after middleware has run, so it must be switched off here.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 // Add services to the container.
 builder.Services.AddControllersWithViews()
     .AddSessionStateTempDataProvider();
