@@ -1,0 +1,15 @@
+@using SampleApp.Core.Domain
+@model InvestigationStatus
+@{
+    var label = Model switch
+    {
+        InvestigationStatus.New => "New",
+        InvestigationStatus.InReview => "In review",
+        InvestigationStatus.Escalated => "Escalated",
+        InvestigationStatus.ConfirmedFraud => "Confirmed fraud",
+        InvestigationStatus.FalsePositive => "False positive",
+        InvestigationStatus.Closed => "Closed",
+        _ => Model.ToString(),
+    };
+}
+<span class="badge status-badge status-@Model.ToString().ToLowerInvariant()">@label</span>

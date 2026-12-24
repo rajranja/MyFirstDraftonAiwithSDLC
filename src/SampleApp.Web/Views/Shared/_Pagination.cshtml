@@ -1,0 +1,52 @@
+@model SampleApp.Web.Models.PaginationViewModel
+@if (Model.TotalPages > 1)
+{
+    // First and last page always, plus two pages either side of the current one; gaps become an ellipsis.
+    var pages = new SortedSet<int> { 1, Model.TotalPages };
+    for (var p = Math.Max(1, Model.Page - 2); p <= Math.Min(Model.TotalPages, Model.Page + 2); p++)
+    {
+        pages.Add(p);
+    }
+
+    <nav aria-label="Pagination">
+        <ul class="pagination justify-content-center flex-wrap">
+            @if (Model.Page > 1)
+            {
+                <li class="page-item"><a class="page-link" href="@Model.UrlFor(Model.Page - 1)">Previous</a></li>
+            }
+            else
+            {
+                <li class="page-item disabled"><span class="page-link">Previous</span></li>
+            }
+
+            @{ var previous = 0; }
+            @foreach (var number in pages)
+            {
+                if (number - previous > 1)
+                {
+                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                }
+
+                if (number == Model.Page)
+                {
+                    <li class="page-item active"><a class="page-link" href="@Model.UrlFor(number)" aria-current="page">@number</a></li>
+                }
+                else
+                {
+                    <li class="page-item"><a class="page-link" href="@Model.UrlFor(number)">@number</a></li>
+                }
+
+                previous = number;
+            }
+
+            @if (Model.Page < Model.TotalPages)
+            {
+                <li class="page-item"><a class="page-link" href="@Model.UrlFor(Model.Page + 1)">Next</a></li>
+            }
+            else
+            {
+                <li class="page-item disabled"><span class="page-link">Next</span></li>
+            }
+        </ul>
+    </nav>
+}

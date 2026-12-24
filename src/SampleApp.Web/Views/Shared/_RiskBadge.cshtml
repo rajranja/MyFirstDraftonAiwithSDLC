@@ -1,0 +1,12 @@
+@using SampleApp.Core.Domain
+@model RiskLevel?
+@{
+    var (css, label) = Model switch
+    {
+        RiskLevel.Low => ("risk-low", "Low"),
+        RiskLevel.Medium => ("risk-medium", "Medium"),
+        RiskLevel.High => ("risk-high", "High"),
+        _ => ("risk-clean", "Clean"),
+    };
+}
+<span class="badge risk-badge @css">@label</span>

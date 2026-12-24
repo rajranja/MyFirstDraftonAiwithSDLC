@@ -3,8 +3,15 @@ using SampleApp.Infrastructure.Security;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddSessionStateTempDataProvider();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = ".SampleApp.Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
 builder.Services.AddSingleton<OriginPolicy>();
 builder.Services.AddSession(options =>
 {
@@ -32,6 +39,7 @@ app.UseHttpsRedirection();
 app.UseMiddleware<ContentSecurityPolicyMiddleware>(); // before static files, routing and MVC
 app.UseSession();
 app.UseStaticFiles();
+app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
 
 app.UseRouting();
 

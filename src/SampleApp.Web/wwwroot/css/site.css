@@ -1,22 +1,69 @@
-html {
-  font-size: 14px;
-}
-
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
-}
+/* App rules the reference lacks. Only colours and variables defined by the reference are used. */
 
 body {
-  margin-bottom: 60px;
+  background-color: var(--bg-3);
+  color: var(--white-92);
+}
+
+#wrapper {
+  min-height: 100vh;
+}
+
+.logo-site img {
+  display: block;
+}
+
+/* Risk level badges: dark text on the level colour keeps contrast; the text label is always present. */
+.risk-badge,
+.status-badge {
+  font-weight: 500;
+}
+
+.risk-low {
+  background-color: var(--success);
+  color: var(--black);
+}
+
+.risk-medium {
+  background-color: var(--bs-warning);
+  color: var(--black);
+}
+
+.risk-high {
+  background-color: var(--error);
+  color: var(--black);
+}
+
+.risk-clean {
+  background-color: var(--white-8);
+  color: var(--white-72);
+  border: 1px solid var(--white-40);
+}
+
+/* Investigation status badges */
+.status-badge {
+  background-color: var(--white-8);
+  color: var(--white);
+  border: 1px solid var(--white-40);
+}
+
+.status-new {
+  border-color: var(--primary);
+}
+
+.status-inreview {
+  border-color: var(--bs-info);
+}
+
+.status-escalated {
+  border-color: var(--bs-warning);
+}
+
+.status-confirmedfraud {
+  border-color: var(--error);
+}
+
+.status-falsepositive,
+.status-closed {
+  color: var(--white-72);
 }
