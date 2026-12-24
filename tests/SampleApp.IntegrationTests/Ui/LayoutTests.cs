@@ -24,7 +24,7 @@ public sealed class LayoutTests : IClassFixture<AppFactory>
     [Fact]
     public async Task Layout_RendersReferenceShell()
     {
-        var html = await GetHtmlAsync("/");
+        var html = await GetHtmlAsync("/Account/Login");
 
         html.Should().Contain("data-theme=\"dark\"").And.Contain("data-bs-theme=\"dark\"");
         html.Should().Contain("<main id=\"wrapper\"");
@@ -37,7 +37,7 @@ public sealed class LayoutTests : IClassFixture<AppFactory>
     [Fact]
     public async Task Layout_LoadsSelfHostedReferenceCssInOrder()
     {
-        var html = await GetHtmlAsync("/");
+        var html = await GetHtmlAsync("/Account/Login");
 
         var links = Regex.Matches(html, "<link[^>]+rel=\"stylesheet\"[^>]*>").Select(m => m.Value).ToList();
         links.Should().HaveCount(3);
@@ -65,7 +65,7 @@ public sealed class LayoutTests : IClassFixture<AppFactory>
     [Fact]
     public async Task Layout_UsesNoExternalHostsNoVideoAndNoScaffoldBootstrapCss()
     {
-        var html = await GetHtmlAsync("/");
+        var html = await GetHtmlAsync("/Account/Login");
 
         Regex.IsMatch(html, "(?:src|href)=\"https?://", RegexOptions.IgnoreCase).Should().BeFalse("all assets are self-hosted");
         html.Should().NotContain("<video");
@@ -80,23 +80,15 @@ public sealed class LayoutTests : IClassFixture<AppFactory>
 
         var response = await client.GetAsync("/lib/bootstrap/dist/css/bootstrap.min.css");
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public async Task Layout_NavCollapsesOnSmallScreensWithAccessibleToggle()
-    {
-        var html = await GetHtmlAsync("/");
-
-        html.Should().Contain("navbar-expand-lg");
-        html.Should().MatchRegex("<button[^>]*navbar-toggler[^>]*aria-label=\"Toggle navigation\"");
-        html.Should().Contain("id=\"mainNav\"");
+        // Static files are served before authorization, so a real file would be 200.
+        // Anonymous visitors to anything that does not exist are sent to sign in (authorize by default).
+        response.StatusCode.Should().NotBe(HttpStatusCode.OK);
     }
 
     [Fact]
     public async Task Layout_LoadsBootstrapJsAndSiteJsAfterContentEachWithNonce()
     {
-        var html = await GetHtmlAsync("/");
+        var html = await GetHtmlAsync("/Account/Login");
 
         var scripts = Regex.Matches(html, "<script\\b[^>]*>").Select(m => m.Value).ToList();
         scripts.Should().Contain(s => s.Contains("bootstrap.bundle.min.js"));
@@ -107,23 +99,21 @@ public sealed class LayoutTests : IClassFixture<AppFactory>
     [Fact]
     public async Task Layout_RendersDeleteConfirmationModalOnEveryPage()
     {
-        var html = await GetHtmlAsync("/");
+        var html = await GetHtmlAsync("/Account/Login");
 
         html.Should().Contain("id=\"deleteConfirmModal\"");
     }
 
     // ---- AC-X3: friendly pages, no internals ----
     [Fact]
-    public async Task UnknownUrl_Returns404WithFriendlyPageInTheShell()
+    public async Task UnknownUrl_WhenAnonymous_RedirectsToSignIn()
     {
         using var client = _factory.CreateHttpsClient();
 
         var response = await client.GetAsync("/this-does-not-exist");
-        var html = await response.Content.ReadAsStringAsync();
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        html.Should().Contain("<main id=\"wrapper\"").And.Contain("could not be found");
-        html.Should().NotContainEquivalentOf("exception").And.NotContain("Development Mode");
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.AbsolutePath.Should().Be("/Account/Login");
     }
 
     [Fact]

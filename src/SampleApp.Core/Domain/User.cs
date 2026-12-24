@@ -15,4 +15,10 @@ public sealed class User
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedUtc { get; set; }
+
+    /// <summary>Consecutive failed sign-ins since the last success or lockout.</summary>
+    public int FailedLoginCount { get; set; }
+
+    /// <summary>While in the future, sign-in is refused.</summary>
+    public DateTime? LockoutEndUtc { get; set; }
 }

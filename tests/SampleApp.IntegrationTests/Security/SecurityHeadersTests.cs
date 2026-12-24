@@ -21,6 +21,7 @@ public sealed class SecurityHeadersTests : IClassFixture<AppFactory>
     // ---- AC-X2: mandatory headers on a view, a static file and a 404, asserted from raw values ----
     [Theory]
     [InlineData("/")]
+    [InlineData("/Account/Login")]
     [InlineData("/css/site.css")]
     [InlineData("/this-does-not-exist")]
     public async Task Get_AnyResponse_CarriesMandatorySecurityHeaders(string path)
@@ -40,6 +41,7 @@ public sealed class SecurityHeadersTests : IClassFixture<AppFactory>
 
     [Theory]
     [InlineData("/")]
+    [InlineData("/Account/Login")]
     [InlineData("/css/site.css")]
     [InlineData("/this-does-not-exist")]
     public async Task Get_AnyResponse_HidesServerAndPoweredByHeaders(string path)
@@ -92,7 +94,7 @@ public sealed class SecurityHeadersTests : IClassFixture<AppFactory>
     {
         using var client = _factory.CreateHttpsClient();
 
-        var response = await client.GetAsync("/");
+        var response = await client.GetAsync("/Account/Login");
         var html = await response.Content.ReadAsStringAsync();
 
         var nonce = Regex.Match(Raw(response, "Content-Security-Policy")!, "'nonce-([^']+)'").Groups[1].Value;
@@ -108,8 +110,8 @@ public sealed class SecurityHeadersTests : IClassFixture<AppFactory>
     {
         using var client = _factory.CreateHttpsClient();
 
-        var first = await client.GetAsync("/");
-        var second = await client.GetAsync("/");
+        var first = await client.GetAsync("/Account/Login");
+        var second = await client.GetAsync("/Account/Login");
 
         Raw(second, "Content-Security-Policy").Should().Be(Raw(first, "Content-Security-Policy"));
     }
@@ -120,8 +122,8 @@ public sealed class SecurityHeadersTests : IClassFixture<AppFactory>
         using var a = _factory.CreateHttpsClient();
         using var b = _factory.CreateHttpsClient();
 
-        var ra = await a.GetAsync("/");
-        var rb = await b.GetAsync("/");
+        var ra = await a.GetAsync("/Account/Login");
+        var rb = await b.GetAsync("/Account/Login");
 
         Raw(rb, "Content-Security-Policy").Should().NotBe(Raw(ra, "Content-Security-Policy"));
     }
@@ -131,7 +133,7 @@ public sealed class SecurityHeadersTests : IClassFixture<AppFactory>
     {
         using var client = _factory.CreateHttpsClient();
 
-        var response = await client.GetAsync("/");
+        var response = await client.GetAsync("/Account/Login");
 
         var cookie = response.Headers.GetValues("Set-Cookie").First(c => c.StartsWith(".SampleApp.Session", StringComparison.Ordinal));
         cookie.Should().ContainEquivalentOf("secure").And.ContainEquivalentOf("httponly");

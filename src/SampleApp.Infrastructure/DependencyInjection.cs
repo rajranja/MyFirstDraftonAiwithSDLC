@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SampleApp.Core.Domain;
+using SampleApp.Core.Security;
 using SampleApp.Infrastructure.Data;
+using SampleApp.Infrastructure.Security;
 
 namespace SampleApp.Infrastructure;
 
@@ -22,6 +24,8 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.Configure<LoginPolicyOptions>(configuration.GetSection(LoginPolicyOptions.SectionName));
+        services.AddScoped<IUserAuthenticator, UserAuthenticator>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<DatabaseInitializer>();
         return services;

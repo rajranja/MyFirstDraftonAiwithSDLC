@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SampleApp.Web.Models;
 
@@ -16,6 +17,8 @@ public class HomeController : Controller
         return View();
     }
 
+    // Anonymous: error pages must render for visitors who are not signed in.
+    [AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {
@@ -23,6 +26,7 @@ public class HomeController : Controller
     }
 
     /// <summary>Target of the status-code pages middleware; the original status code is preserved on the response.</summary>
+    [AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Status(int code)
     {

@@ -34,6 +34,7 @@ public sealed class AppDbContext : DbContext
     {
         // SQLite has no time zone support: store UTC, read back as UTC.
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcNullableDateTimeConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

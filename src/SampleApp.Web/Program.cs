@@ -1,5 +1,7 @@
 using SampleApp.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
 using SampleApp.Infrastructure.Security;
+using SampleApp.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,8 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options =>
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute())) // antiforgery on every state-changing request
     .AddSessionStateTempDataProvider();
+builder.Services.AddAppAuthentication();
+builder.Services.AddAppAuthorization();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddAntiforgery(options =>
@@ -48,6 +53,7 @@ app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(

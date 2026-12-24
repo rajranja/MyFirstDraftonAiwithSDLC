@@ -1,13 +1,26 @@
-<nav class="navbar navbar-expand-lg p-0" aria-label="Main">
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-            aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="mainNav">
-        <ul class="navbar-nav ms-lg-auto">
-            <li class="nav-item">
-                <a class="nav-link text-white-72" asp-controller="Home" asp-action="Index">Home</a>
-            </li>
-        </ul>
-    </div>
-</nav>
+@using SampleApp.Web.Security
+@* Signed-out pages (sign-in) use the shell without the navigation, as the design notes require. *@
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <nav class="navbar navbar-expand-lg p-0" aria-label="Main">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-lg-3">
+                <li class="nav-item">
+                    <a class="nav-link text-white-72" asp-controller="Home" asp-action="Index">Home</a>
+                </li>
+                <li class="nav-item">
+                    <span class="navbar-text text-white-56 text-body-3">@User.FindFirst(AppClaims.DisplayName)?.Value</span>
+                </li>
+                <li class="nav-item">
+                    <form method="post" asp-controller="Account" asp-action="Logout" class="d-inline">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Sign out</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </nav>
+}
