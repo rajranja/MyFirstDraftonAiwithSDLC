@@ -1,3 +1,4 @@
+using SampleApp.Infrastructure;
 using SampleApp.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +9,7 @@ builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 // Add services to the container.
 builder.Services.AddControllersWithViews()
     .AddSessionStateTempDataProvider();
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddAntiforgery(options =>
 {
@@ -51,6 +53,8 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+await app.Services.InitializeDatabaseAsync(); // migrates and seeds only when DataSettings:Environment is Dev
 
 app.Run();
 
