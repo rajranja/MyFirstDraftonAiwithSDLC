@@ -1,7 +1,10 @@
+@using Microsoft.AspNetCore.Authorization
 @using SampleApp.Web.Security
+@inject IAuthorizationService Authorization
 @* Signed-out pages (sign-in) use the shell without the navigation, as the design notes require. *@
 @if (User.Identity?.IsAuthenticated == true)
 {
+    var canAdminister = (await Authorization.AuthorizeAsync(User, PolicyNames.ManageSystem)).Succeeded;
     <nav class="navbar navbar-expand-lg p-0" aria-label="Main">
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
                 aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
@@ -18,6 +21,16 @@
                 <li class="nav-item">
                     <a class="nav-link text-white-72" asp-controller="Investigations" asp-action="Index">Investigations</a>
                 </li>
+                @if (canAdminister)
+                {
+                    <li class="nav-item dropdown">
+                        <button class="nav-link dropdown-toggle text-white-72 btn btn-link" type="button" data-bs-toggle="dropdown" aria-expanded="false">Admin</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" asp-controller="AdminCategories" asp-action="Index">Categories</a></li>
+                            <li><a class="dropdown-item" asp-controller="AdminSettings" asp-action="Index">Settings</a></li>
+                        </ul>
+                    </li>
+                }
                 <li class="nav-item">
                     <span class="navbar-text text-white-56 text-body-3">@User.FindFirst(AppClaims.DisplayName)?.Value</span>
                 </li>

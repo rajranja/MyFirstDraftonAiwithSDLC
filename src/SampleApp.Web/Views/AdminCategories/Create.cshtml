@@ -1,0 +1,26 @@
+@model CategoryFormModel
+@{
+    ViewData["Title"] = "New category";
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">New category</h1>
+</section>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="demo-box p-4">
+            <form method="post" asp-action="Create" asp-controller="AdminCategories" novalidate>
+                <partial name="_Fields" model="Model" />
+                <div class="d-flex gap-3">
+                    <button type="submit" class="tf-btn"><span class="text-body-3">Create category</span></button>
+                    <a class="btn btn-outline-secondary" asp-action="Index" asp-controller="AdminCategories">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

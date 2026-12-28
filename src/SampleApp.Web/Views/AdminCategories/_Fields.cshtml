@@ -1,0 +1,17 @@
+@model CategoryFormModel
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+<div class="mb-3">
+    <label asp-for="Name" class="form-label">Name</label>
+    <input asp-for="Name" class="form-control" maxlength="100" autocomplete="off" />
+    <span asp-validation-for="Name" class="invalid-feedback d-block"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Description" class="form-label">Description <span class="text-white-56">(optional)</span></label>
+    <textarea asp-for="Description" class="form-control" rows="3" maxlength="500"></textarea>
+    <span asp-validation-for="Description" class="invalid-feedback d-block"></span>
+</div>
+<div class="form-check mb-3">
+    <input asp-for="IsActive" class="form-check-input" />
+    <label asp-for="IsActive" class="form-check-label">Active (can be chosen for new transactions)</label>
+</div>
