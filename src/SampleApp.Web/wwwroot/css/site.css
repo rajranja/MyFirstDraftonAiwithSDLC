@@ -67,3 +67,8 @@ body {
 .status-closed {
   color: var(--white-72);
 }
+
+.note-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

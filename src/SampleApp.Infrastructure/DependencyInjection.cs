@@ -4,11 +4,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SampleApp.Core.Domain;
+using SampleApp.Core.Investigations;
 using SampleApp.Core.FraudRules;
 using SampleApp.Core.Transactions;
 using SampleApp.Core.Uploads;
 using SampleApp.Core.Security;
 using SampleApp.Infrastructure.Data;
+using SampleApp.Infrastructure.Investigations;
 using SampleApp.Infrastructure.Security;
 using SampleApp.Infrastructure.Transactions;
 
@@ -34,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<RuleRunner>();
         services.AddScoped<ITransactionService, TransactionService>();
         services.AddScoped<ITransactionImportService, TransactionImportService>();
+        services.AddScoped<IInvestigationService, InvestigationService>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<DatabaseInitializer>();
         return services;

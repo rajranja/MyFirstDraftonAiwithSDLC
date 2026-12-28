@@ -46,7 +46,7 @@
             </p>
             @if (d.Investigation is not null)
             {
-                <p>Investigation <partial name="_StatusBadge" model="d.Investigation.Status" /></p>
+                <p>Investigation <a href="/Investigations/@d.Investigation.Id">#@d.Investigation.Id</a> <partial name="_StatusBadge" model="d.Investigation.Status" /></p>
             }
             @if (Model.CanRerun)
             {
