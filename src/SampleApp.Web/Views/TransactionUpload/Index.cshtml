@@ -1,0 +1,89 @@
+@using System.Globalization
+@using SampleApp.Core.Uploads
+@model UploadViewModel
+@{
+    ViewData["Title"] = "Upload transactions";
+    var inv = CultureInfo.InvariantCulture;
+    var maxMb = Model.Limits.MaxFileBytes / (1024 * 1024);
+    var result = Model.Result;
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">Upload transactions</h1>
+    <p class="text-body-1 text-white-56">Import a CSV file. Every valid row is saved and checked by the fraud rules.</p>
+</section>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.Error</div>
+}
+
+@if (result is not null)
+{
+    <div class="alert alert-success" role="status">Import complete.</div>
+    <div class="demo-box p-4 mb-4">
+        <h2 class="h5 text-white mb-3">Summary</h2>
+        <dl class="row mb-0">
+            <dt class="col-sm-4 text-white-56">Rows in file</dt><dd class="col-sm-8">@result.RowsTotal.ToString("N0", inv)</dd>
+            <dt class="col-sm-4 text-white-56">Imported</dt><dd class="col-sm-8">@result.RowsAccepted.ToString("N0", inv)</dd>
+            <dt class="col-sm-4 text-white-56">Rejected</dt><dd class="col-sm-8">@result.RowsRejected.ToString("N0", inv)</dd>
+            <dt class="col-sm-4 text-white-56">Flagged</dt><dd class="col-sm-8">@result.RowsFlagged.ToString("N0", inv)</dd>
+        </dl>
+        <p class="mt-3 mb-0"><a class="btn btn-outline-secondary btn-sm" href="/Transactions">View transactions</a></p>
+    </div>
+
+    @if (result.RowErrors.Count > 0)
+    {
+        <h2 class="h5 text-white mb-3">Rejected rows</h2>
+        <p class="text-white-56 text-body-3">Row numbers count the header as row 1. Fix these rows and upload them again.</p>
+        <div class="table-responsive mb-4">
+            <table class="table table-hover align-middle">
+                <caption class="visually-hidden">Rejected rows</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Row</th>
+                        <th scope="col">Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var error in result.RowErrors.Take(UploadViewModel.MaxErrorsShown))
+                    {
+                        <tr>
+                            <td>@error.RowNumber</td>
+                            <td>@error.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (result.RowErrors.Count > UploadViewModel.MaxErrorsShown)
+        {
+            <p class="text-white-56 text-body-3">Showing the first @UploadViewModel.MaxErrorsShown of @result.RowErrors.Count.ToString("N0", inv) rejected rows.</p>
+        }
+    }
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="demo-box p-4">
+            <h2 class="h5 text-white mb-3">@(result is null ? "Choose a file" : "Upload another file")</h2>
+            <form method="post" asp-action="Upload" asp-controller="TransactionUpload" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label for="file" class="form-label">CSV file</label>
+                    <input id="file" name="file" type="file" class="form-control" accept=".csv" required />
+                    <div class="form-text text-white-56">Up to @maxMb MB and @Model.Limits.MaxRows.ToString("N0", inv) rows. UTF-8 text only.</div>
+                </div>
+                <button type="submit" class="tf-btn"><span class="text-body-3">Upload</span></button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="demo-box p-4 h-100">
+            <h2 class="h5 text-white mb-3">File format</h2>
+            <p class="mb-2">Required columns: @string.Join(", ", CsvTemplate.RequiredColumns).</p>
+            <p class="mb-2">Optional columns: @string.Join(", ", CsvTemplate.OptionalColumns).</p>
+            <p class="text-white-56 text-body-3">Dates look like 2026-01-15 or 2026-01-15T10:30:00Z (UTC). The category must already exist. Bad rows are rejected one by one; the rest are imported.</p>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Template" asp-controller="TransactionUpload">Download template</a>
+        </div>
+    </div>
+</div>

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SampleApp.Core.Domain;
 using SampleApp.Core.FraudRules;
 using SampleApp.Core.Transactions;
+using SampleApp.Core.Uploads;
 using SampleApp.Core.Security;
 using SampleApp.Infrastructure.Data;
 using SampleApp.Infrastructure.Security;
@@ -30,7 +31,9 @@ public static class DependencyInjection
         services.Configure<LoginPolicyOptions>(configuration.GetSection(LoginPolicyOptions.SectionName));
         services.AddScoped<IUserAuthenticator, UserAuthenticator>();
         services.AddSingleton<FraudAnalyzer>();
+        services.AddScoped<RuleRunner>();
         services.AddScoped<ITransactionService, TransactionService>();
+        services.AddScoped<ITransactionImportService, TransactionImportService>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<DatabaseInitializer>();
         return services;

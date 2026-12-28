@@ -1,8 +1,6 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SampleApp.Core.Domain;
-using SampleApp.Core.FraudRules;
 using SampleApp.Core.Transactions;
 using SampleApp.Infrastructure.Data;
 
@@ -10,19 +8,15 @@ namespace SampleApp.Infrastructure.Transactions;
 
 public sealed class TransactionService : ITransactionService
 {
-    private const int HistoryLimit = 200;
-    private const int DefaultMediumThreshold = 30;
-    private const int DefaultHighThreshold = 60;
-
     private readonly AppDbContext _db;
-    private readonly FraudAnalyzer _analyzer;
+    private readonly RuleRunner _runner;
     private readonly TimeProvider _time;
     private readonly ILogger<TransactionService> _logger;
 
-    public TransactionService(AppDbContext db, FraudAnalyzer analyzer, TimeProvider time, ILogger<TransactionService> logger)
+    public TransactionService(AppDbContext db, RuleRunner runner, TimeProvider time, ILogger<TransactionService> logger)
     {
         _db = db;
-        _analyzer = analyzer;
+        _runner = runner;
         _time = time;
         _logger = logger;
     }
@@ -52,15 +46,17 @@ public sealed class TransactionService : ITransactionService
             CreatedUtc = now,
         };
 
-        var analysis = await AnalyzeAsync(entity, excludeId: null, cancellationToken);
-        var outcome = Apply(entity, analysis, now);
+        var ruleSet = await _runner.LoadRuleSetAsync(cancellationToken);
+        var history = await _runner.LoadHistoryAsync(entity.AccountId, excludeId: null, cancellationToken);
+        var result = _runner.Analyze(entity, history, ruleSet);
+        RuleRunner.Apply(entity, result, ruleSet, now);
         _db.Transactions.Add(entity);
         await _db.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Transaction {TransactionId} saved for account {Account} with {FlagCount} flags and risk {RiskLevel}",
-            entity.Id, AccountMask.Mask(entity.AccountId), outcome.Flags.Count, outcome.Result.Level?.ToString() ?? "Clean");
-        return new TransactionOutcome(entity.Id, outcome.Result.Score, outcome.Result.Level, outcome.Flags.Count);
+            entity.Id, AccountMask.Mask(entity.AccountId), result.Flags.Count, result.Level?.ToString() ?? "Clean");
+        return new TransactionOutcome(entity.Id, result.Score, result.Level, result.Flags.Count);
     }
 
     public async Task<TransactionOutcome?> RerunRulesAsync(int transactionId, CancellationToken cancellationToken)
@@ -74,18 +70,20 @@ public sealed class TransactionService : ITransactionService
             return null;
         }
 
-        var analysis = await AnalyzeAsync(entity, excludeId: entity.Id, cancellationToken);
+        var ruleSet = await _runner.LoadRuleSetAsync(cancellationToken);
+        var history = await _runner.LoadHistoryAsync(entity.AccountId, entity.Id, cancellationToken);
+        var result = _runner.Analyze(entity, history, ruleSet);
 
         // Replace the flags in one save, so a re-run can never leave duplicates behind.
         _db.Flags.RemoveRange(entity.Flags);
         entity.Flags.Clear();
-        var outcome = Apply(entity, analysis, Now());
+        RuleRunner.Apply(entity, result, ruleSet, Now());
         await _db.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Rules re-run for transaction {TransactionId} (account {Account}): {FlagCount} flags, risk {RiskLevel}",
-            entity.Id, AccountMask.Mask(entity.AccountId), outcome.Flags.Count, outcome.Result.Level?.ToString() ?? "Clean");
-        return new TransactionOutcome(entity.Id, outcome.Result.Score, outcome.Result.Level, outcome.Flags.Count);
+            entity.Id, AccountMask.Mask(entity.AccountId), result.Flags.Count, result.Level?.ToString() ?? "Clean");
+        return new TransactionOutcome(entity.Id, result.Score, result.Level, result.Flags.Count);
     }
 
     public async Task<PagedResult<TransactionListItem>> ListAsync(TransactionListQuery query, CancellationToken cancellationToken)
@@ -205,79 +203,6 @@ public sealed class TransactionService : ITransactionService
             .ToListAsync(cancellationToken);
 
     private DateTime Now() => _time.GetUtcNow().UtcDateTime;
-
-    private sealed record Analysis(AnalysisResult Result, IReadOnlyDictionary<string, (int Id, string Name)> Rules);
-
-    private sealed record Applied(AnalysisResult Result, IReadOnlyList<TransactionFlag> Flags);
-
-    private async Task<Analysis> AnalyzeAsync(Transaction entity, int? excludeId, CancellationToken cancellationToken)
-    {
-        var rules = await _db.FraudRules.AsNoTracking().ToListAsync(cancellationToken);
-        var thresholds = await LoadThresholdsAsync(cancellationToken);
-
-        var account = entity.AccountId;
-        var history = await _db.Transactions.AsNoTracking()
-            .Where(t => t.AccountId == account && (excludeId == null || t.Id != excludeId))
-            .OrderByDescending(t => t.TransactionUtc)
-            .Take(HistoryLimit)
-            .Select(t => new TransactionInput(t.AccountId, t.CounterpartyName, t.AmountMinor, t.TransactionUtc, t.Location, t.Channel))
-            .ToListAsync(cancellationToken);
-
-        var input = new TransactionInput(entity.AccountId, entity.CounterpartyName, entity.AmountMinor, entity.TransactionUtc, entity.Location, entity.Channel);
-        var definitions = rules.Select(r => new RuleDefinition(r.Code, r.Type, r.IsEnabled, r.Weight, r.ParametersJson)).ToList();
-        var result = _analyzer.Analyze(input, history, definitions, thresholds);
-
-        return new Analysis(result, rules.ToDictionary(r => r.Code, r => (r.Id, r.Name), StringComparer.Ordinal));
-    }
-
-    /// <summary>Adds the flags and creates or updates the investigation on the (tracked or new) transaction.</summary>
-    private Applied Apply(Transaction entity, Analysis analysis, DateTime now)
-    {
-        var flags = analysis.Result.Flags
-            .Select(f => new TransactionFlag { FraudRuleId = analysis.Rules[f.RuleCode].Id, Reason = f.Reason, Points = f.Points })
-            .ToList();
-        foreach (var flag in flags)
-        {
-            entity.Flags.Add(flag);
-        }
-
-        if (analysis.Result.Level is { } level)
-        {
-            if (entity.Investigation is null)
-            {
-                entity.Investigation = new Investigation { Status = InvestigationStatus.New };
-            }
-
-            entity.Investigation.RiskScore = analysis.Result.Score;
-            entity.Investigation.RiskLevel = level;
-            entity.Investigation.UpdatedUtc = now;
-        }
-        else if (entity.Investigation is not null)
-        {
-            // Clean now, but keep the investigation: it may hold notes and status history (audit trail).
-            entity.Investigation.RiskScore = 0;
-            entity.Investigation.RiskLevel = RiskLevel.Low;
-            entity.Investigation.UpdatedUtc = now;
-        }
-
-        return new Applied(analysis.Result, flags);
-    }
-
-    private async Task<RiskThresholds> LoadThresholdsAsync(CancellationToken cancellationToken)
-    {
-        var values = await _db.Settings.AsNoTracking()
-            .Where(s => s.Key == SettingKeys.RiskMediumThreshold || s.Key == SettingKeys.RiskHighThreshold)
-            .ToDictionaryAsync(s => s.Key, s => s.Value, cancellationToken);
-
-        return new RiskThresholds(
-            Parse(values, SettingKeys.RiskMediumThreshold, DefaultMediumThreshold),
-            Parse(values, SettingKeys.RiskHighThreshold, DefaultHighThreshold));
-
-        static int Parse(Dictionary<string, string> source, string key, int fallback) =>
-            source.TryGetValue(key, out var raw) && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-                ? value
-                : fallback;
-    }
 
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)
