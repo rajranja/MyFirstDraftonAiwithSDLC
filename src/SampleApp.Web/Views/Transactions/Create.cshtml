@@ -1,0 +1,75 @@
+@model TransactionFormModel
+@{
+    ViewData["Title"] = "New transaction";
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">New transaction</h1>
+    <p class="text-body-1 text-white-56">The enabled fraud rules run as soon as it is saved.</p>
+</section>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="demo-box p-4">
+            <form method="post" asp-action="Create" asp-controller="Transactions" novalidate>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="AccountId" class="form-label">Account id</label>
+                        <input asp-for="AccountId" class="form-control" maxlength="50" autocomplete="off" />
+                        <span asp-validation-for="AccountId" class="invalid-feedback d-block"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="CounterpartyName" class="form-label">Counterparty <span class="text-white-56">(optional)</span></label>
+                        <input asp-for="CounterpartyName" class="form-control" maxlength="200" autocomplete="off" />
+                        <span asp-validation-for="CounterpartyName" class="invalid-feedback d-block"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="CategoryId" class="form-label">Category</label>
+                        <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
+                            <option value="">Choose a category</option>
+                        </select>
+                        <span asp-validation-for="CategoryId" class="invalid-feedback d-block"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Channel" class="form-label">Channel</label>
+                        <select asp-for="Channel" asp-items="Model.Channels" class="form-select">
+                            <option value="">Choose a channel</option>
+                        </select>
+                        <span asp-validation-for="Channel" class="invalid-feedback d-block"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Amount" class="form-label">Amount</label>
+                        <input asp-for="Amount" type="text" inputmode="decimal" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Amount" class="invalid-feedback d-block"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Currency" class="form-label">Currency</label>
+                        <input asp-for="Currency" class="form-control" maxlength="3" autocomplete="off" />
+                        <span asp-validation-for="Currency" class="invalid-feedback d-block"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="TransactionDate" class="form-label">Date and time (UTC)</label>
+                        <input asp-for="TransactionDate" type="datetime-local" class="form-control" />
+                        <span asp-validation-for="TransactionDate" class="invalid-feedback d-block"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Location" class="form-label">Location</label>
+                        <input asp-for="Location" class="form-control" maxlength="100" placeholder="Country-city, e.g. US-NYC" autocomplete="off" />
+                        <span asp-validation-for="Location" class="invalid-feedback d-block"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-3 mt-4">
+                    <button type="submit" class="tf-btn"><span class="text-body-3">Save transaction</span></button>
+                    <a class="btn btn-outline-secondary" asp-action="Index" asp-controller="Transactions">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

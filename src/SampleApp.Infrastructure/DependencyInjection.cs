@@ -4,9 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SampleApp.Core.Domain;
+using SampleApp.Core.FraudRules;
+using SampleApp.Core.Transactions;
 using SampleApp.Core.Security;
 using SampleApp.Infrastructure.Data;
 using SampleApp.Infrastructure.Security;
+using SampleApp.Infrastructure.Transactions;
 
 namespace SampleApp.Infrastructure;
 
@@ -26,6 +29,8 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.Configure<LoginPolicyOptions>(configuration.GetSection(LoginPolicyOptions.SectionName));
         services.AddScoped<IUserAuthenticator, UserAuthenticator>();
+        services.AddSingleton<FraudAnalyzer>();
+        services.AddScoped<ITransactionService, TransactionService>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<DatabaseInitializer>();
         return services;

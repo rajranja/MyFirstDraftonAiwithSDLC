@@ -1,0 +1,94 @@
+@using SampleApp.Core.Domain
+@using SampleApp.Core.Transactions
+@model TransactionDetailsViewModel
+@{
+    var d = Model.Detail;
+    ViewData["Title"] = $"Transaction {d.Id}";
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">Transaction @d.Id</h1>
+    <p class="text-body-1 text-white-56">@Money.Format(d.AmountMinor) @d.Currency on @d.TransactionUtc.ToString("yyyy-MM-dd HH:mm") UTC</p>
+</section>
+
+<partial name="_Alerts" />
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="demo-box p-4 h-100">
+            <h2 class="h5 text-white mb-3">Details</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-4 text-white-56">Account</dt><dd class="col-sm-8">@d.AccountId</dd>
+                <dt class="col-sm-4 text-white-56">Counterparty</dt><dd class="col-sm-8">@(d.CounterpartyName ?? "None")</dd>
+                <dt class="col-sm-4 text-white-56">Category</dt><dd class="col-sm-8">@d.Category</dd>
+                <dt class="col-sm-4 text-white-56">Amount</dt><dd class="col-sm-8">@Money.Format(d.AmountMinor) @d.Currency</dd>
+                <dt class="col-sm-4 text-white-56">Date (UTC)</dt><dd class="col-sm-8">@d.TransactionUtc.ToString("yyyy-MM-dd HH:mm")</dd>
+                <dt class="col-sm-4 text-white-56">Location</dt><dd class="col-sm-8">@d.Location</dd>
+                <dt class="col-sm-4 text-white-56">Channel</dt><dd class="col-sm-8">@d.Channel</dd>
+                <dt class="col-sm-4 text-white-56">Source</dt><dd class="col-sm-8">@d.Source</dd>
+                @if (!string.IsNullOrEmpty(d.ExternalRef))
+                {
+                    <dt class="col-sm-4 text-white-56">Reference</dt><dd class="col-sm-8">@d.ExternalRef</dd>
+                }
+                <dt class="col-sm-4 text-white-56">Entered by</dt><dd class="col-sm-8">@d.CreatedBy on @d.CreatedUtc.ToString("yyyy-MM-dd HH:mm") UTC</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="demo-box p-4 h-100">
+            <h2 class="h5 text-white mb-3">Risk</h2>
+            <p>
+                <partial name="_RiskBadge" model="d.RiskLevel" />
+                @if (d.RiskLevel is not null)
+                {
+                    <span class="ms-2">Score @d.RiskScore</span>
+                }
+            </p>
+            @if (d.Investigation is not null)
+            {
+                <p>Investigation <partial name="_StatusBadge" model="d.Investigation.Status" /></p>
+            }
+            @if (Model.CanRerun)
+            {
+                <form method="post" asp-action="Rerun" asp-controller="Transactions" asp-route-id="@d.Id">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Re-run rules</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>
+
+<h2 class="h5 text-white mt-4 mb-3">Flags</h2>
+@if (d.Flags.Count == 0)
+{
+    <div class="demo-box p-4 text-center">
+        <p class="text-white-56 mb-0">No rules were triggered by this transaction.</p>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <caption class="visually-hidden">Rules triggered</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Rule</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col" class="text-end">Points</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var flag in d.Flags)
+                {
+                    <tr>
+                        <td>@flag.RuleName</td>
+                        <td>@flag.Reason</td>
+                        <td class="text-end">@flag.Points</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<p class="mt-4"><a class="btn btn-outline-secondary" asp-action="Index" asp-controller="Transactions">Back to transactions</a></p>
