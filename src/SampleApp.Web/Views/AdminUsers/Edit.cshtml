@@ -1,0 +1,26 @@
+@model UserFormModel
+@{
+    ViewData["Title"] = "Edit user";
+    ViewData["PasswordLabel"] = "New password (optional)";
+    ViewData["PasswordHelp"] = "Leave blank to keep the current password. Setting a password also clears any sign-in lockout.";
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">Edit user</h1>
+    <p class="text-body-1 text-white-56"><strong>@ViewData["UserName"]</strong>. The user name cannot be changed.</p>
+</section>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="demo-box p-4">
+            <form method="post" asp-action="Edit" asp-controller="AdminUsers" asp-route-id="@ViewData["UserId"]" novalidate>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                <partial name="_Fields" model="Model" />
+                <div class="d-flex gap-3">
+                    <button type="submit" class="tf-btn"><span class="text-body-3">Save changes</span></button>
+                    <a class="btn btn-outline-secondary" asp-action="Index" asp-controller="AdminUsers">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,31 @@
+@model UserFormModel
+@{
+    ViewData["Title"] = "New user";
+    ViewData["PasswordLabel"] = "Password";
+    ViewData["PasswordHelp"] = "8 to 128 characters. Share it with the user securely; they sign in with it.";
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">New user</h1>
+</section>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="demo-box p-4">
+            <form method="post" asp-action="Create" asp-controller="AdminUsers" novalidate>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                <div class="mb-3">
+                    <label asp-for="UserName" class="form-label">User name</label>
+                    <input asp-for="UserName" class="form-control" maxlength="50" autocomplete="off" />
+                    <div class="form-text text-white-56">3 to 50 letters, digits, dots, underscores or hyphens. It cannot be changed later.</div>
+                    <span asp-validation-for="UserName" class="invalid-feedback d-block"></span>
+                </div>
+                <partial name="_Fields" model="Model" />
+                <div class="d-flex gap-3">
+                    <button type="submit" class="tf-btn"><span class="text-body-3">Create user</span></button>
+                    <a class="btn btn-outline-secondary" asp-action="Index" asp-controller="AdminUsers">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

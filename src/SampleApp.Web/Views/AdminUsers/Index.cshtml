@@ -1,0 +1,66 @@
+@using SampleApp.Core.Admin
+@using SampleApp.Web.Security
+@model IReadOnlyList<UserListItem>
+@{
+    ViewData["Title"] = "Users";
+    var currentUserId = User.GetUserId();
+    var now = DateTime.UtcNow;
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">Users</h1>
+    <p class="text-body-1 text-white-56">Accounts and roles. A user with recorded activity cannot be deleted; deactivate the account instead. You cannot delete or deactivate your own account.</p>
+</section>
+
+<partial name="_Alerts" />
+
+<p class="text-end">
+    <a class="tf-btn-action" href="/Admin/Users/Create"><span class="text-body-3">New user</span></a>
+</p>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <caption class="visually-hidden">Users</caption>
+        <thead>
+            <tr>
+                <th scope="col">User name</th>
+                <th scope="col">Display name</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in Model)
+            {
+                <tr>
+                    <td>@user.UserName</td>
+                    <td>@user.DisplayName</td>
+                    <td>@UserRoleText.Label(user.Role)</td>
+                    <td>
+                        @if (user.IsActive)
+                        {
+                            <span class="badge text-bg-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">Inactive</span>
+                        }
+                        @if (user.LockoutEndUtc is { } lockedUntil && lockedUntil > now)
+                        {
+                            <span class="badge text-bg-warning">Locked</span>
+                        }
+                    </td>
+                    <td class="text-nowrap">
+                        <a class="btn btn-outline-secondary btn-sm" href="/Admin/Users/@user.Id/Edit">Edit</a>
+                        @if (user.Id != currentUserId)
+                        {
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteConfirmModal"
+                                    data-delete-url="/Admin/Users/@user.Id/Delete" data-delete-name="@user.UserName">Delete</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

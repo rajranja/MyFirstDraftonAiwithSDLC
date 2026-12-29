@@ -23,7 +23,7 @@ public static class RuleParametersValidator
 
     private const int MaxRawLength = 16_000;
 
-    private static readonly Regex CodePattern = new("^[A-Z0-9_]{2,50}$", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+    private static readonly Regex CodePattern = new("^[A-Z0-9_]{2,50}\\z", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     private sealed record NumberSpec(string Name, long Min, long Max);
 

@@ -218,6 +218,12 @@ public sealed class RuleParametersValidatorTests
     }
 
     [Fact]
+    public void IsValidCode_TrailingNewline_IsRejected()
+    {
+        RuleParametersValidator.IsValidCode("AB\n").Should().BeFalse();
+    }
+
+    [Fact]
     public void IsValidCode_Over50Characters_IsRejected()
     {
         RuleParametersValidator.IsValidCode(new string('A', 51)).Should().BeFalse();
