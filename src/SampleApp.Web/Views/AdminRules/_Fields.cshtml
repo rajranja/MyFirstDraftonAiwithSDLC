@@ -1,0 +1,35 @@
+@model RuleFormModel
+<div class="mb-3">
+    <label asp-for="Name" class="form-label">Name</label>
+    <input asp-for="Name" class="form-control" maxlength="200" autocomplete="off" />
+    <span asp-validation-for="Name" class="invalid-feedback d-block"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Description" class="form-label">Description</label>
+    <textarea asp-for="Description" class="form-control" rows="3" maxlength="1000"></textarea>
+    <span asp-validation-for="Description" class="invalid-feedback d-block"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Weight" class="form-label">Weight (1 to 100)</label>
+    <input asp-for="Weight" class="form-control" inputmode="numeric" maxlength="3" autocomplete="off" />
+    <div class="form-text text-white-56">Points added to a transaction's risk score when this rule flags it.</div>
+    <span asp-validation-for="Weight" class="invalid-feedback d-block"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="ParametersJson" class="form-label">Parameters (JSON)</label>
+    <textarea asp-for="ParametersJson" class="form-control font-monospace" rows="5" maxlength="16000" spellcheck="false"></textarea>
+    @if (ViewData.ModelState.TryGetValue(nameof(Model.ParametersJson), out var parameterState) && parameterState.Errors.Count > 0)
+    {
+        <ul class="invalid-feedback d-block mb-2 ps-3">
+            @foreach (var error in parameterState.Errors)
+            {
+                <li>@error.ErrorMessage</li>
+            }
+        </ul>
+    }
+    <partial name="_ParameterHelp" />
+</div>
+<div class="form-check mb-3">
+    <input asp-for="IsEnabled" class="form-check-input" />
+    <label asp-for="IsEnabled" class="form-check-label">Enabled (applied to new and re-run transactions)</label>
+</div>

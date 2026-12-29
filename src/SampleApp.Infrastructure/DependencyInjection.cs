@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IInvestigationService, InvestigationService>();
         services.AddScoped<ICategoryAdminService, CategoryAdminService>();
         services.AddScoped<ISettingsAdminService, SettingsAdminService>();
+        services.AddScoped<IRuleAdminService, RuleAdminService>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<DatabaseInitializer>();
         return services;

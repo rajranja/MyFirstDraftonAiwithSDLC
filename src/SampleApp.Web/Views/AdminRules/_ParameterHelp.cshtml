@@ -1,0 +1,9 @@
+<div class="form-text text-white-56 mt-2">
+    <p class="mb-1">Use exactly the parameters for the rule type, with these names and whole numbers (amounts in minor units, e.g. cents):</p>
+    <ul class="mb-0">
+        <li><strong>Large amount</strong>: <code>{"thresholdMinor":1000000}</code>. Flags amounts at or above the threshold.</li>
+        <li><strong>Repeated transaction</strong>: <code>{"minCount":3,"windowMinutes":10}</code>. Minimum 2 transactions; window up to 10,080 minutes.</li>
+        <li><strong>Suspicious pattern</strong>: <code>{"thresholdMinor":1000000,"lowerPercent":90,"minCount":3,"windowHours":24}</code>. lowerPercent 1 to 99; window up to 720 hours.</li>
+        <li><strong>Unusual location</strong>: <code>{"highRiskLocations":["XX-OFFSHORE"],"minHistory":3}</code>. Up to 200 locations; minHistory 0 to 1,000.</li>
+    </ul>
+</div>

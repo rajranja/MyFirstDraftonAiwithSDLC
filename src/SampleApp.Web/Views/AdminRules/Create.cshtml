@@ -1,0 +1,42 @@
+@using SampleApp.Core.Domain
+@model RuleFormModel
+@{
+    ViewData["Title"] = "New rule";
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">New rule</h1>
+</section>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="demo-box p-4">
+            <form method="post" asp-action="Create" asp-controller="AdminRules" novalidate>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                <div class="mb-3">
+                    <label asp-for="Code" class="form-label">Code</label>
+                    <input asp-for="Code" class="form-control text-uppercase" maxlength="50" autocomplete="off" />
+                    <div class="form-text text-white-56">Capital letters, digits and underscores, 2 to 50 characters. It cannot be changed later.</div>
+                    <span asp-validation-for="Code" class="invalid-feedback d-block"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Type" class="form-label">Rule type</label>
+                    <select asp-for="Type" class="form-select">
+                        <option value="">Choose a type</option>
+                        @foreach (var type in Enum.GetValues<FraudRuleType>())
+                        {
+                            <option value="@type" selected="@(Model.Type == type)">@RuleTypeText.Label(type)</option>
+                        }
+                    </select>
+                    <div class="form-text text-white-56">It cannot be changed later.</div>
+                    <span asp-validation-for="Type" class="invalid-feedback d-block"></span>
+                </div>
+                <partial name="_Fields" model="Model" />
+                <div class="d-flex gap-3">
+                    <button type="submit" class="tf-btn"><span class="text-body-3">Create rule</span></button>
+                    <a class="btn btn-outline-secondary" asp-action="Index" asp-controller="AdminRules">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
