@@ -10,7 +10,7 @@
 
 <section class="landing-title text-center">
     <h1 class="intro-title text-white mb-24">Upload transactions</h1>
-    <p class="text-body-1 text-white-56">Import a CSV file. Every valid row is saved and checked by the fraud rules.</p>
+    <p class="text-body-1 text-white-56">Import a CSV or Excel (.xlsx) file. Every valid row is saved and checked by the fraud rules.</p>
 </section>
 
 @if (Model.Error is not null)
@@ -35,7 +35,7 @@
     @if (result.RowErrors.Count > 0)
     {
         <h2 class="h5 text-white mb-3">Rejected rows</h2>
-        <p class="text-white-56 text-body-3">Row numbers count the header as row 1. Fix these rows and upload them again.</p>
+        <p class="text-white-56 text-body-3">Row numbers are the row numbers in your file or sheet (the header is row 1). Fix these rows and upload them again.</p>
         <div class="table-responsive mb-4">
             <table class="table table-hover align-middle">
                 <caption class="visually-hidden">Rejected rows</caption>
@@ -69,9 +69,9 @@
             <h2 class="h5 text-white mb-3">@(result is null ? "Choose a file" : "Upload another file")</h2>
             <form method="post" asp-action="Upload" asp-controller="TransactionUpload" enctype="multipart/form-data">
                 <div class="mb-3">
-                    <label for="file" class="form-label">CSV file</label>
-                    <input id="file" name="file" type="file" class="form-control" accept=".csv" required />
-                    <div class="form-text text-white-56">Up to @maxMb MB and @Model.Limits.MaxRows.ToString("N0", inv) rows. UTF-8 text only.</div>
+                    <label for="file" class="form-label">CSV or Excel file</label>
+                    <input id="file" name="file" type="file" class="form-control" accept=".csv,.xlsx" required />
+                    <div class="form-text text-white-56">Up to @maxMb MB and @Model.Limits.MaxRows.ToString("N0", inv) rows. CSV must be UTF-8 text. For Excel, the first visible sheet is read.</div>
                 </div>
                 <button type="submit" class="tf-btn"><span class="text-body-3">Upload</span></button>
             </form>
@@ -82,7 +82,7 @@
             <h2 class="h5 text-white mb-3">File format</h2>
             <p class="mb-2">Required columns: @string.Join(", ", CsvTemplate.RequiredColumns).</p>
             <p class="mb-2">Optional columns: @string.Join(", ", CsvTemplate.OptionalColumns).</p>
-            <p class="text-white-56 text-body-3">Dates look like 2026-01-15 or 2026-01-15T10:30:00Z (UTC). The category must already exist. Bad rows are rejected one by one; the rest are imported.</p>
+            <p class="text-white-56 text-body-3">Dates look like 2026-01-15 or 2026-01-15T10:30:00Z (UTC). The category must already exist. In Excel, use real date cells (or ISO text) and number cells for amounts. Bad rows are rejected one by one; the rest are imported.</p>
             <a class="btn btn-outline-secondary btn-sm" asp-action="Template" asp-controller="TransactionUpload">Download template</a>
         </div>
     </div>

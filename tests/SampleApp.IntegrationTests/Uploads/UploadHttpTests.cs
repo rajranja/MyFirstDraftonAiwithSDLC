@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SampleApp.Core.Domain;
 using SampleApp.Infrastructure.Data;
 using SampleApp.IntegrationTests.Auth;
+using SampleApp.UnitTests.Uploads;
 
 namespace SampleApp.IntegrationTests.Uploads;
 
@@ -137,7 +138,7 @@ public sealed class UploadHttpTests : IClassFixture<AuthAppFactory>
 
         var html = await client.GetStringAsync("/Transactions/Upload");
 
-        html.Should().Contain("enctype=\"multipart/form-data\"").And.Contain("accept=\".csv\"").And.Contain("__RequestVerificationToken");
+        html.Should().Contain("enctype=\"multipart/form-data\"").And.Contain("accept=\".csv,.xlsx\"").And.Contain("__RequestVerificationToken");
         html.Should().Contain("5 MB").And.Contain("5,000 rows");
         html.Should().Contain("href=\"/Transactions/Upload/Template\"");
         html.Should().Contain("AccountId").And.Contain("TransactionDate").And.Contain("ExternalRef");
@@ -246,7 +247,7 @@ public sealed class UploadHttpTests : IClassFixture<AuthAppFactory>
         var response = await client.PostAsync("/Transactions/Upload", form);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("Choose a CSV file");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Choose a CSV or Excel (.xlsx) file");
     }
 
     [Fact]
@@ -273,19 +274,136 @@ public sealed class UploadHttpTests : IClassFixture<AuthAppFactory>
         var response = await UploadAsync(client, fileName, CsvBytes(Row(NewAccount())));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("Only .csv files");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Only .csv and .xlsx files");
+        (await UploadedCountAsync()).Should().Be(before);
+    }
+
+    // ---- AC-U3: Excel (.xlsx) ----
+    private static byte[] XlsxBytes(params object?[][] rows)
+    {
+        var book = new XlsxBuilder().Row("AccountId", "TransactionDate", "Amount", "Currency", "Category", "Location", "Channel", "ExternalRef", "Counterparty");
+        foreach (var row in rows)
+        {
+            book.Row(row);
+        }
+
+        return book.Build();
+    }
+
+    private static object?[] XlsxRow(string account, object amount, string category = "Groceries") =>
+        new object?[] { account, DateTime.UtcNow.Date.AddDays(-3).AddHours(9), amount, "USD", category, "US-NYC", "Online", null, "Shop" };
+
+    [Fact]
+    public async Task Post_Upload_ValidXlsx_ImportsLikeCsvAndShowsTheSummary()
+    {
+        using var client = await SignedInAsync("analyst");
+        var account = NewAccount();
+
+        var response = await UploadAsync(client, "book.xlsx", XlsxBytes(XlsxRow(account, 12.5m), XlsxRow(account, 20)));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WithDbAsync(db => db.Transactions.CountAsync(t => t.AccountId == account && t.Source == TransactionSource.Upload))).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Post_Upload_XlsxWithABadRow_ReportsTheSheetRowNumber()
+    {
+        using var client = await SignedInAsync("analyst");
+        var account = NewAccount();
+
+        var response = await UploadAsync(client, "book.xlsx", XlsxBytes(XlsxRow(account, 10), XlsxRow(account, 0)));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("greater than zero");
+        (await WithDbAsync(db => db.Transactions.CountAsync(t => t.AccountId == account))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Post_Upload_XlsxNameButNotAZip_Returns400AndSavesNothing()
+    {
+        using var client = await SignedInAsync("analyst");
+        var before = await UploadedCountAsync();
+
+        var text = await UploadAsync(client, "fake.xlsx", CsvBytes(Row(NewAccount())));
+        var truncated = await UploadAsync(client, "cut.xlsx", new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x00 });
+
+        text.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await text.Content.ReadAsStringAsync()).Should().Contain("not a valid Excel");
+        truncated.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await UploadedCountAsync()).Should().Be(before);
     }
 
     [Fact]
-    public async Task Post_Upload_Xlsx_Returns400ExplainingItIsNotSupportedYet()
+    public async Task Post_Upload_LegacyAndMacroExcelFormats_AreStillRefused()
     {
         using var client = await SignedInAsync("analyst");
+        var bytes = XlsxBytes(XlsxRow(NewAccount(), 5));
 
-        var response = await UploadAsync(client, "book.xlsx", new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x00 });
+        var xlsm = await UploadAsync(client, "macro.xlsm", bytes);
+        var xls = await UploadAsync(client, "old.xls", bytes);
+
+        xlsm.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        xls.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Post_Upload_XlsxOverTheSizeLimit_Returns400AndSavesNothing()
+    {
+        await SetSettingAsync(SettingKeys.UploadMaxFileSizeMb, "1");
+        try
+        {
+            using var client = await SignedInAsync("analyst");
+            var before = await UploadedCountAsync();
+            var big = new byte[] { 0x50, 0x4B, 0x03, 0x04 }.Concat(new byte[1024 * 1024]).ToArray();
+
+            var response = await UploadAsync(client, "big.xlsx", big);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("larger than the 1 MB limit");
+            (await UploadedCountAsync()).Should().Be(before);
+        }
+        finally
+        {
+            await SetSettingAsync(SettingKeys.UploadMaxFileSizeMb, "5");
+        }
+    }
+
+    [Fact]
+    public async Task Post_Upload_XlsxOverTheRowLimit_Returns400AndSavesNothing()
+    {
+        await SetSettingAsync(SettingKeys.UploadMaxRows, "2");
+        try
+        {
+            using var client = await SignedInAsync("analyst");
+            var account = NewAccount();
+
+            var response = await UploadAsync(client, "rows.xlsx", XlsxBytes(XlsxRow(account, 1), XlsxRow(account, 2), XlsxRow(account, 3)));
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("more than 2 rows");
+            (await WithDbAsync(db => db.Transactions.CountAsync(t => t.AccountId == account))).Should().Be(0);
+        }
+        finally
+        {
+            await SetSettingAsync(SettingKeys.UploadMaxRows, "5000");
+        }
+    }
+
+    [Theory]
+    [InlineData("..\\..\\evil.xlsx")]
+    [InlineData("../../evil.xlsx")]
+    [InlineData("C:\\evil.xlsx")]
+    [InlineData("\\\\server\\share\\evil.xlsx")]
+    [InlineData("%2e%2e%2fevil.xlsx")]
+    public async Task Post_Upload_XlsxWithUnsafeFileName_Returns400AndSavesNothing(string fileName)
+    {
+        using var client = await SignedInAsync("analyst");
+        var before = await UploadedCountAsync();
+
+        var response = await UploadAsync(client, fileName, XlsxBytes(XlsxRow(NewAccount(), 5)));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("Excel (.xlsx) files are not supported yet");
+        (await UploadedCountAsync()).Should().Be(before);
     }
 
     [Fact]

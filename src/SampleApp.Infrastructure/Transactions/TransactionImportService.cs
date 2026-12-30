@@ -42,12 +42,36 @@ public sealed class TransactionImportService : ITransactionImportService
     public async Task<ImportOutcome> ImportCsvAsync(string displayFileName, string csvText, int uploadedByUserId, CancellationToken cancellationToken)
     {
         var limits = await GetLimitsAsync(cancellationToken);
-        var categories = await _db.Categories.AsNoTracking()
-            .Where(c => c.IsActive)
-            .ToDictionaryAsync(c => c.Name, c => c.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        var categories = await LoadActiveCategoriesAsync(cancellationToken);
         var now = _time.GetUtcNow().UtcDateTime;
 
         var parsed = CsvImportParser.Parse(csvText, limits.MaxRows, categories, now);
+        return await PersistAsync(displayFileName, parsed, uploadedByUserId, now, cancellationToken);
+    }
+
+    public async Task<ImportOutcome> ImportXlsxAsync(string displayFileName, byte[] data, int uploadedByUserId, CancellationToken cancellationToken)
+    {
+        var limits = await GetLimitsAsync(cancellationToken);
+        var read = XlsxReader.Read(data, limits.MaxRows);
+        if (read.Error is not null)
+        {
+            return ImportOutcome.Rejected(read.Error);
+        }
+
+        var categories = await LoadActiveCategoriesAsync(cancellationToken);
+        var now = _time.GetUtcNow().UtcDateTime;
+
+        var parsed = CsvImportParser.ParseRows(read.Rows, limits.MaxRows, categories, now);
+        return await PersistAsync(displayFileName, parsed, uploadedByUserId, now, cancellationToken);
+    }
+
+    private async Task<Dictionary<string, int>> LoadActiveCategoriesAsync(CancellationToken cancellationToken) =>
+        await _db.Categories.AsNoTracking()
+            .Where(c => c.IsActive)
+            .ToDictionaryAsync(c => c.Name, c => c.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+    private async Task<ImportOutcome> PersistAsync(string displayFileName, ParsedImport parsed, int uploadedByUserId, DateTime now, CancellationToken cancellationToken)
+    {
         if (parsed.StructuralError is not null)
         {
             return ImportOutcome.Rejected(parsed.StructuralError);

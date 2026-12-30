@@ -14,7 +14,7 @@ Source: `docs/intent.md`
 
 ## 2. Open items (must be resolved before the related slice)
 
-1. **NuGet approval for .xlsx.** CSV is parsed in-house. .xlsx needs a package (proposed: ClosedXML). Per project rules this needs explicit approval. Until approved, the Excel criteria (AC-U3) are blocked and CSV ships first.
+1. **.xlsx support (resolved).** Built without a package, using an in-memory reader on the base library; see ADR 0007. ClosedXML can still be swapped in if preferred.
 2. **UI reference is a portfolio page**, not an app shell. It has no tables, forms, modals, charts or pagination. These will be composed from its existing colours, type and spacing and flagged (section 9). `reference.html` and `design-notes.md` do not exist yet; the file must be copied/renamed to `reference.html` and `design-notes.md` written and confirmed by you before any view is built.
 3. **Charts.** Dashboard charts need either a chart library (external host or package, both need approval) or pure server-rendered HTML/CSS bars. Proposed default: CSS/SVG bars, no new dependency.
 4. **Assumed defaults** (change if wrong): single currency (USD, stored as `long` cents); passwords for dummy users come from configuration/user-secrets, not source; no email sending; no real bank integration.
@@ -153,7 +153,7 @@ Each criterion needs a passing test (unit for Core, integration for HTTP).
 **Upload**
 - AC-U1: A valid CSV imports all rows and shows a summary (total, accepted, rejected).
 - AC-U2: Invalid rows are rejected with row number and reason; valid rows still import; structural errors reject the whole file with a clear message.
-- AC-U3: A valid .xlsx imports identically to CSV (blocked until package approval).
+- AC-U3: A valid .xlsx imports identically to CSV (done; ADR 0007).
 - AC-U4: Wrong type, oversize, over-row-limit and path-traversal file names are rejected with 400 and nothing is saved.
 
 **Fraud rules and risk**
@@ -209,7 +209,7 @@ Each criterion needs a passing test (unit for Core, integration for HTTP).
 3. Categories and settings (Admin)
 4. Transaction manual entry and list
 5. Rule engine and risk scoring (Core, unit tested), rule management (Admin)
-6. CSV upload, then .xlsx (after approval)
+6. CSV upload, then .xlsx (done, no package)
 7. Investigation queue, notes, status changes
 8. User management
 9. Dashboard and suspicious report with export

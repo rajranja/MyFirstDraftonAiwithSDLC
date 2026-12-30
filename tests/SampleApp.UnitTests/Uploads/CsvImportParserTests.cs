@@ -275,4 +275,35 @@ public class CsvImportParserTests
 
         result.Accepted.Single().Transaction.AmountMinor.Should().Be(123_456);
     }
+
+    // ---- AC-U3: rows that carry their own (sheet) row numbers ----
+    private static SourceRow Src(int number, string line) => new(number, line.Split(','));
+
+    [Fact]
+    public void ParseRows_RowsWithGaps_ReportErrorsAtTheirOwnRowNumbers()
+    {
+        var rows = new[]
+        {
+            Src(1, Header),
+            Src(4, GoodRow),
+            Src(6, "ACC-2,2026-05-01,0,USD,Groceries,US-NYC,Online,,Shop"),
+            Src(9, "ACC-3,2026-05-01,5.00,USD,Nope,US-NYC,Online,,Shop"),
+        };
+
+        var result = CsvImportParser.ParseRows(rows, 100, Categories, Now);
+
+        result.StructuralError.Should().BeNull();
+        result.RowsTotal.Should().Be(3);
+        result.Accepted.Select(r => r.RowNumber).Should().Equal(4);
+        result.Rejected.Select(r => r.RowNumber).Should().Equal(6, 9);
+    }
+
+    [Fact]
+    public void ParseRows_HeaderNotOnTheFirstSheetRow_IsStillTheHeader()
+    {
+        var result = CsvImportParser.ParseRows(new[] { Src(3, Header), Src(4, GoodRow) }, 100, Categories, Now);
+
+        result.StructuralError.Should().BeNull();
+        result.Accepted.Should().ContainSingle().Which.RowNumber.Should().Be(4);
+    }
 }

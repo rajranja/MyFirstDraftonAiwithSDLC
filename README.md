@@ -13,7 +13,7 @@ Built with ASP.NET Core MVC on .NET 8, EF Core and SQLite. What it is for and wh
 - **Dashboard and report:** totals, flagged share, risk and status breakdowns, a trend, top rules and accounts for a date range, plus a filterable suspicious-activity report with CSV export.
 - **Admin:** users, fraud rules, categories and system settings.
 
-Not built yet: `.xlsx` upload (waiting for a package decision). CSV works.
+Uploads accept CSV and Excel (`.xlsx`; first visible sheet, see ADR 0007).
 
 ## Roles
 
@@ -142,7 +142,7 @@ The organisation security policy is applied throughout:
 
 ## Known limitations
 
-- `.xlsx` upload is not available yet.
+- `.xlsx` upload reads cached cell values only (no formulas evaluated), accepts `.xlsx` but not `.xls` or `.xlsm`, and rounds numbers to the 15 digits Excel keeps. Format long numeric ids as text.
 - Two admins acting at the same moment could both pass the "last active Admin" check.
 - Password rules are length only (8 to 128 characters), with no confirmation field.
 - Exports are capped at 50,000 rows.

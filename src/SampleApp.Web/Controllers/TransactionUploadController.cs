@@ -10,7 +10,7 @@ using SampleApp.Web.Security;
 namespace SampleApp.Web.Controllers;
 
 /// <summary>
-/// CSV upload. The file is read from the request into memory and never written to disk, so the client-supplied name
+/// CSV and Excel (.xlsx) upload. The file is read from the request into memory and never written to disk, so the client-supplied name
 /// is only ever stored as display text, and only after it passes <see cref="PathSecurity.IsSafeToken"/>.
 /// </summary>
 [Route("Transactions/Upload")]
@@ -45,7 +45,7 @@ public sealed class TransactionUploadController : Controller
 
         if (file is null || string.IsNullOrEmpty(file.FileName))
         {
-            return Reject(limits, "Choose a CSV file to upload.");
+            return Reject(limits, "Choose a CSV or Excel (.xlsx) file to upload.");
         }
 
         var fileName = file.FileName;
@@ -57,14 +57,10 @@ public sealed class TransactionUploadController : Controller
         }
 
         var extension = Path.GetExtension(fileName);
-        if (string.Equals(extension, ".xlsx", StringComparison.OrdinalIgnoreCase))
+        var isXlsx = string.Equals(extension, ".xlsx", StringComparison.OrdinalIgnoreCase);
+        if (!isXlsx && !string.Equals(extension, ".csv", StringComparison.OrdinalIgnoreCase))
         {
-            return Reject(limits, "Excel (.xlsx) files are not supported yet. Save the sheet as CSV and upload that file.");
-        }
-
-        if (!string.Equals(extension, ".csv", StringComparison.OrdinalIgnoreCase))
-        {
-            return Reject(limits, "Only .csv files are accepted.");
+            return Reject(limits, "Only .csv and .xlsx files are accepted.");
         }
 
         if (file.Length == 0)
@@ -83,12 +79,27 @@ public sealed class TransactionUploadController : Controller
             await stream.ReadExactlyAsync(buffer, cancellationToken);
         }
 
-        if (!CsvContentCheck.TryDecode(buffer, out var text, out var contentError))
+        ImportOutcome outcome;
+        if (isXlsx)
         {
-            return Reject(limits, contentError!);
+            // An .xlsx is a zip archive; anything else under that name is refused before it reaches the reader.
+            if (buffer.Length < 4 || buffer[0] != 0x50 || buffer[1] != 0x4B || buffer[2] != 0x03 || buffer[3] != 0x04)
+            {
+                return Reject(limits, "The file is not a valid Excel (.xlsx) workbook.");
+            }
+
+            outcome = await _import.ImportXlsxAsync(fileName, buffer, User.GetUserId(), cancellationToken);
+        }
+        else
+        {
+            if (!CsvContentCheck.TryDecode(buffer, out var text, out var contentError))
+            {
+                return Reject(limits, contentError!);
+            }
+
+            outcome = await _import.ImportCsvAsync(fileName, text, User.GetUserId(), cancellationToken);
         }
 
-        var outcome = await _import.ImportCsvAsync(fileName, text, User.GetUserId(), cancellationToken);
         if (outcome.IsRejected)
         {
             return Reject(limits, outcome.StructuralError!);

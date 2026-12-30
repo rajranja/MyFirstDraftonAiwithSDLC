@@ -38,21 +38,39 @@ public static class CsvImportParser
             return ParsedImport.Structural($"The file has an opening quote that is never closed (check from row {badRow}).");
         }
 
-        var records = read.Records;
-        var headerIndex = records.FindIndex(r => !IsBlank(r));
+        var rows = read.Records.Select((cells, index) => new SourceRow(index + 1, cells)).ToList();
+        return ParseRows(rows, maxRows, activeCategories, nowUtc);
+    }
+
+    /// <summary>
+    /// Validates rows that were already split into cells (from CSV or from a spreadsheet). The first non-blank row is the
+    /// header; the rest are data. Row numbers in messages are <see cref="SourceRow.Number"/>.
+    /// </summary>
+    public static ParsedImport ParseRows(IReadOnlyList<SourceRow> rows, int maxRows, IReadOnlyDictionary<string, int> activeCategories, DateTime nowUtc)
+    {
+        var headerIndex = -1;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (!IsBlank(rows[i].Cells))
+            {
+                headerIndex = i;
+                break;
+            }
+        }
+
         if (headerIndex < 0)
         {
             return ParsedImport.Structural("The file is empty.");
         }
 
-        var headerResult = ReadHeader(records[headerIndex]);
+        var headerResult = ReadHeader(rows[headerIndex].Cells);
         if (headerResult.Error is not null)
         {
             return ParsedImport.Structural(headerResult.Error);
         }
 
         var columns = headerResult.Columns!;
-        var dataRows = Enumerable.Range(headerIndex + 1, records.Count - headerIndex - 1).Where(i => !IsBlank(records[i])).ToList();
+        var dataRows = rows.Skip(headerIndex + 1).Where(r => !IsBlank(r.Cells)).ToList();
         if (dataRows.Count == 0)
         {
             return ParsedImport.Structural("The file has a header but no data rows.");
@@ -68,10 +86,10 @@ public static class CsvImportParser
         var seenRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var minimumCells = columns.RequiredIndexes.Max() + 1;
 
-        foreach (var index in dataRows)
+        foreach (var row in dataRows)
         {
-            var rowNumber = index + 1;
-            var cells = records[index];
+            var rowNumber = row.Number;
+            var cells = row.Cells;
 
             if (cells.Length < minimumCells || cells.Length > columns.Count)
             {

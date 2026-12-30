@@ -1,0 +1,17 @@
+# ADR 0007: Excel (.xlsx) upload read in memory, without a new package
+
+Status: Accepted (replaces the "wait for a package" plan in ADR 0003 and open item 1 of the spec). If you would rather use ClosedXML, the reader can be swapped behind `ITransactionImportService.ImportXlsxAsync`; nothing else depends on it.
+
+## Decision
+- **No new dependency.** An .xlsx is a zip of XML parts, so `XlsxReader` (Core) reads it with `System.IO.Compression` and `XmlReader` from the base library. This avoids a package approval, a licence review and a transitive dependency tree, and keeps full control of the limits below. Only the parts needed are read: workbook, its relationships, shared strings, styles (to tell dates from numbers) and one sheet.
+- **Same rules as CSV.** The reader turns the sheet into `SourceRow` (row number plus cell text). `CsvImportParser.ParseRows` then applies the identical header, validation and limit rules, and `TransactionImportService` saves, analyses and records the batch through the same code. Error row numbers are the sheet's own row numbers (the header is wherever the first non-blank row is; blank rows are skipped but keep their numbers).
+- **First visible sheet only.** Hidden sheets are ignored. A workbook with no visible sheet is rejected.
+- **Cached values only.** Formulas are never evaluated; the value Excel saved with the cell is used. Macros, external links, images and other parts are never opened.
+- **Dates and numbers.** A numeric cell whose style is a date or time format becomes `yyyy-MM-dd` (or with `HH:mm:ss`), including 1904-based workbooks; text cells keep their text, so ISO text dates also work. Other numbers keep their text, with two normalisations: exponent forms (`1E-2`) are written out, and values with more than 15 significant digits are rounded to 15, because Excel stores `1234567.89` as `1234567.8899999999` but only keeps and shows 15 digits. This was found by importing a workbook saved by real Excel. A numeric cell with 16 or more real digits (for example a long numeric account number) therefore loses its last digits, exactly as Excel itself does; such ids should be formatted as text.
+- **Hostile-file limits.** DTDs and entities are refused (`DtdProcessing.Prohibit`, no resolver). Entries are capped (500). Each part is read through `LimitedReadStream`, which counts the bytes actually unpacked, so a zip that lies about its size is still stopped (sheet 256 MB, shared strings 64 MB, other parts 4 MB), and cells are capped (5 million). The row limit stops reading early. Part names are resolved inside the archive only, never against the file system, and nothing is written to disk. Error messages are fixed text and never contain file content.
+- **Controller.** Only `.xlsx` is accepted (not `.xls` or `.xlsm`). The same name check, size limit and flow as CSV apply, plus a `PK\x03\x04` signature check; a CSV with an .xlsx name, or the reverse, gets 400 with nothing saved.
+
+## Consequences
+- The reader supports what Excel, and common libraries, write. Unusual files (for example password-protected or non-standard relationship layouts) are rejected with a plain message, not guessed at.
+- Everything is held in memory; the 5 MB default upload limit keeps that small, and the unpacked-size caps bound the worst case.
+- Tests cover the reader with a builder that writes minimal workbooks, plus one workbook saved by Excel itself (`tests/SampleApp.IntegrationTests/Uploads/Fixtures/excel-authored.xlsx`, document properties stripped).

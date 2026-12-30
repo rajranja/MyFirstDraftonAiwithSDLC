@@ -23,6 +23,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\SampleApp.UnitTests\Uploads\XlsxBuilder.cs" Link="Uploads\XlsxBuilder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Uploads\Fixtures\excel-authored.xlsx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

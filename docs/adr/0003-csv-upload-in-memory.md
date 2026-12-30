@@ -1,6 +1,6 @@
 # ADR 0003: CSV upload parsed in memory, no server-side file storage
 
-Status: Accepted (CSV only; .xlsx waits for package approval, AC-U3)
+Status: Accepted (CSV; .xlsx was added later in ADR 0007, which replaces the "not supported yet" message below)
 
 ## Decision
 - The upload is read from the request into memory and never written to disk. The client file name is stored only as display text in `UploadBatch.FileName` and is HTML-encoded on output.
