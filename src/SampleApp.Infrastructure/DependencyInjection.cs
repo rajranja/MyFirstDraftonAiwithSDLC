@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SampleApp.Core.Admin;
+using SampleApp.Core.Reports;
+using SampleApp.Infrastructure.Reports;
 using SampleApp.Core.Domain;
 using SampleApp.Core.Investigations;
 using SampleApp.Core.FraudRules;
@@ -43,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<ISettingsAdminService, SettingsAdminService>();
         services.AddScoped<IRuleAdminService, RuleAdminService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
+        services.AddScoped<IReportService, ReportService>();
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<DatabaseInitializer>();
         return services;

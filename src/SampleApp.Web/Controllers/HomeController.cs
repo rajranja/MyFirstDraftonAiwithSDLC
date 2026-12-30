@@ -1,15 +1,32 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SampleApp.Core.Reports;
 using SampleApp.Web.Models;
+using SampleApp.Web.Security;
 
 namespace SampleApp.Web.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index()
+    private readonly IReportService _reports;
+    private readonly TimeProvider _time;
+
+    public HomeController(IReportService reports, TimeProvider time)
     {
-        return View();
+        _reports = reports;
+        _time = time;
+    }
+
+    /// <summary>The dashboard: figures for the chosen date range, or the configured default range.</summary>
+    [Authorize(Policy = PolicyNames.ViewDashboard)]
+    public async Task<IActionResult> Index(DashboardFilter filter, CancellationToken cancellationToken)
+    {
+        var defaultDays = await _reports.GetDefaultRangeDaysAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+        var range = DashboardRange.Resolve(filter.ParsedFrom, filter.ParsedTo, defaultDays, today);
+        var data = await _reports.GetDashboardAsync(range.From, range.To, cancellationToken);
+        return View(new DashboardViewModel(data, range.Notice));
     }
 
     public IActionResult Privacy()

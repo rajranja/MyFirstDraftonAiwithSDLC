@@ -1,0 +1,111 @@
+@using SampleApp.Core.Domain
+@using SampleApp.Core.Transactions
+@model SuspiciousReportViewModel
+@{
+    ViewData["Title"] = "Suspicious activity";
+    var filter = Model.Filter;
+    var from = filter.ParsedFrom is { } f ? QueryParse.Format(f) : string.Empty;
+    var to = filter.ParsedTo is { } t ? QueryParse.Format(t) : string.Empty;
+}
+
+<section class="landing-title text-center">
+    <h1 class="intro-title text-white mb-24">Suspicious activity</h1>
+    <p class="text-body-1 text-white-56">Flagged transactions, highest risk score first. The CSV export uses the same filters.</p>
+</section>
+
+<partial name="_Alerts" />
+
+<div class="demo-box p-4 mb-4">
+    <form method="get" asp-action="Suspicious" asp-controller="Reports" class="row g-3 align-items-end">
+        <div class="col-6 col-md-3">
+            <label for="from" class="form-label">From (UTC)</label>
+            <input id="from" name="from" type="date" class="form-control" value="@from" />
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="to" class="form-label">To (UTC)</label>
+            <input id="to" name="to" type="date" class="form-control" value="@to" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="risk" class="form-label">Risk</label>
+            <select id="risk" name="risk" class="form-select">
+                <option value="">Any</option>
+                @foreach (var level in Enum.GetValues<RiskLevel>())
+                {
+                    <option value="@level" selected="@(filter.ParsedRisk == level)">@level</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="status" class="form-label">Status</label>
+            <select id="status" name="status" class="form-select">
+                <option value="">Any</option>
+                @foreach (var status in Enum.GetValues<InvestigationStatus>())
+                {
+                    <option value="@status" selected="@(filter.ParsedStatus == status)">@InvestigationStatusText.Label(status)</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="tf-btn"><span class="text-body-3">Apply</span></button>
+            <a class="btn btn-outline-secondary" asp-action="Suspicious" asp-controller="Reports">Reset</a>
+        </div>
+    </form>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <p class="text-white-56 mb-0">@Model.Result.TotalCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) matching @(Model.Result.TotalCount == 1 ? "transaction" : "transactions")</p>
+    @if (Model.CanExport)
+    {
+        <a id="export-csv" class="tf-btn-action" href="@Model.ExportUrl"><span class="text-body-3">Export CSV</span></a>
+    }
+</div>
+<p class="text-white-56 text-body-3">The export includes every matching row, up to @SampleApp.Core.Reports.IReportService.MaxExportRows.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).</p>
+
+@if (Model.Result.TotalCount == 0)
+{
+    <div class="demo-box p-4 text-center">
+        <p class="text-white-56 mb-0">No suspicious transactions match these filters.</p>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <caption class="visually-hidden">Suspicious transactions</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Date (UTC)</th>
+                    <th scope="col">Account</th>
+                    <th scope="col">Counterparty</th>
+                    <th scope="col">Category</th>
+                    <th scope="col" class="text-end">Amount</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Risk</th>
+                    <th scope="col" class="text-end">Score</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Rules</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Result.Items)
+                {
+                    <tr data-transaction="@row.TransactionId" data-account="@row.AccountId">
+                        <td class="text-nowrap">@row.TransactionUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@row.AccountId</td>
+                        <td>@row.Counterparty</td>
+                        <td>@row.Category</td>
+                        <td class="text-end text-nowrap">@Money.Format(row.AmountMinor) @row.Currency</td>
+                        <td>@row.Location</td>
+                        <td><partial name="_RiskBadge" model="row.RiskLevel" /></td>
+                        <td class="text-end">@row.RiskScore</td>
+                        <td><partial name="_StatusBadge" model="row.Status" /></td>
+                        <td>@row.Rules</td>
+                        <td><a class="btn btn-outline-secondary btn-sm" asp-controller="Transactions" asp-action="Details" asp-route-id="@row.TransactionId">View</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pagination" model="Model.Pagination" />
+}

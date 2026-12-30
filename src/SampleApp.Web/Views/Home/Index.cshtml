@@ -1,11 +1,226 @@
-﻿@{
-    ViewData["Title"] = "Home";
+﻿@using System.Globalization
+@using SampleApp.Core.Domain
+@using SampleApp.Core.Reports
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var data = Model.Data;
+    var inv = CultureInfo.InvariantCulture;
+
+    var riskChart = new BarChartViewModel("risk", new[]
+    {
+        new BarRow("High", "High", data.ByRisk[RiskLevel.High], "chart-fill-high"),
+        new BarRow("Medium", "Medium", data.ByRisk[RiskLevel.Medium], "chart-fill-medium"),
+        new BarRow("Low", "Low", data.ByRisk[RiskLevel.Low], "chart-fill-low"),
+    });
+    var statusChart = new BarChartViewModel("status", Enum.GetValues<InvestigationStatus>()
+        .Select(s => new BarRow(s.ToString(), InvestigationStatusText.Label(s), data.ByStatus[s], "chart-fill-neutral"))
+        .ToList());
+
+    var trendMax = Math.Max(1, data.Trend.Count == 0 ? 1 : data.Trend.Max(p => p.Total));
+    const int slot = 10;
+    string TrendLabel(TrendPoint p) => data.Granularity == TrendGranularity.Day
+        ? p.Start.ToString("d MMM yyyy", inv)
+        : "Week of " + p.Start.ToString("d MMM yyyy", inv);
 }
 
 <section class="landing-title text-center">
-    <h1 class="intro-title text-white mb-24">
-        <span class="active">Fraud</span> monitoring
-        <br class="d-none d-md-block" />for banking transactions
-    </h1>
-    <p class="text-body-1 text-white-56">Review flagged transactions, investigate and track suspicious activity.</p>
+    <h1 class="intro-title text-white mb-24">Dashboard</h1>
+    <p class="text-body-1 text-white-56">Transaction volume, flagged activity and investigation progress for the chosen dates (UTC).</p>
 </section>
+
+<partial name="_Alerts" />
+
+@if (Model.Notice == RangeNotice.Reversed)
+{
+    <div class="alert alert-warning" role="alert">The From date is after the To date, so the default range is shown.</div>
+}
+else if (Model.Notice == RangeNotice.Shortened)
+{
+    <div class="alert alert-warning" role="alert">The range is limited to @DashboardRange.MaxDays days, so the start date was moved forward.</div>
+}
+
+<div class="demo-box p-4 mb-4">
+    <form method="get" asp-action="Index" asp-controller="Home" class="row g-3 align-items-end">
+        <div class="col-6 col-md-3">
+            <label for="from" class="form-label">From (UTC)</label>
+            <input id="from" name="from" type="date" class="form-control" value="@Model.FromText" />
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="to" class="form-label">To (UTC)</label>
+            <input id="to" name="to" type="date" class="form-control" value="@Model.ToText" />
+        </div>
+        <div class="col-12 col-md-6 d-flex gap-3">
+            <button type="submit" class="tf-btn"><span class="text-body-3">Apply</span></button>
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-controller="Home">Reset</a>
+            <a class="btn btn-outline-secondary" href="@Model.ReportUrl">Suspicious activity report</a>
+        </div>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="demo-box p-4 text-center h-100">
+            <p class="text-white-56 mb-1">Transactions</p>
+            <p class="kpi-value mb-0" data-kpi="total">@data.TotalTransactions.ToString("N0", inv)</p>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="demo-box p-4 text-center h-100">
+            <p class="text-white-56 mb-1">Flagged</p>
+            <p class="kpi-value mb-0" data-kpi="flagged">@data.FlaggedTransactions.ToString("N0", inv)</p>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="demo-box p-4 text-center h-100">
+            <p class="text-white-56 mb-1">Share flagged</p>
+            <p class="kpi-value mb-0" data-kpi="percent">@Model.PercentText</p>
+        </div>
+    </div>
+</div>
+
+@if (data.TotalTransactions == 0)
+{
+    <div class="demo-box p-4 text-center" data-empty="dashboard">
+        <p class="text-white-56 mb-0">No transactions in this date range.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="demo-box p-4 h-100">
+                <h2 class="h5 text-white mb-3">Flagged by risk level</h2>
+                <partial name="_BarChart" model="riskChart" />
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="demo-box p-4 h-100">
+                <h2 class="h5 text-white mb-3">Flagged by investigation status</h2>
+                <partial name="_BarChart" model="statusChart" />
+            </div>
+        </div>
+    </div>
+
+    <div class="demo-box p-4 mb-4">
+        <h2 class="h5 text-white mb-1">Trend (@(data.Granularity == TrendGranularity.Day ? "per day" : "per week"))</h2>
+        <p class="text-white-56 text-body-3 mb-3">Peak: @trendMax.ToString("N0", inv) transactions in one @(data.Granularity == TrendGranularity.Day ? "day" : "week").</p>
+        <svg class="chart-trend" viewBox="0 0 @(data.Trend.Count * slot) 100" preserveAspectRatio="none" role="img"
+             aria-label="Transactions and flagged transactions @(data.Granularity == TrendGranularity.Day ? "per day" : "per week"), @Model.FromText to @Model.ToText"
+             data-chart="trend" data-granularity="@data.Granularity">
+            @for (var i = 0; i < data.Trend.Count; i++)
+            {
+                var point = data.Trend[i];
+                var totalHeight = point.Total * 100.0 / trendMax;
+                var flaggedHeight = point.Flagged * 100.0 / trendMax;
+                var x = (i * slot) + 1.5;
+                <g data-start="@QueryParse.Format(point.Start)" data-total="@point.Total" data-flagged="@point.Flagged">
+                    <title>@TrendLabel(point): @point.Total transactions, @point.Flagged flagged</title>
+                    <rect class="chart-hit" x="@((i * slot).ToString(inv))" y="0" width="@slot" height="100" />
+                    <rect class="chart-total" x="@x.ToString("0.##", inv)" y="@((100 - totalHeight).ToString("0.##", inv))" width="7" height="@totalHeight.ToString("0.##", inv)" />
+                    <rect class="chart-flagged" x="@x.ToString("0.##", inv)" y="@((100 - flaggedHeight).ToString("0.##", inv))" width="7" height="@flaggedHeight.ToString("0.##", inv)" />
+                </g>
+            }
+        </svg>
+        <div class="chart-axis text-white-56 text-body-3">
+            <span>@TrendLabel(data.Trend[0])</span>
+            <span>@TrendLabel(data.Trend[^1])</span>
+        </div>
+        <ul class="chart-legend list-inline text-white-72 text-body-3 mt-2 mb-3">
+            <li class="list-inline-item"><span class="chart-swatch chart-total" aria-hidden="true"></span> All transactions</li>
+            <li class="list-inline-item"><span class="chart-swatch chart-flagged" aria-hidden="true"></span> Flagged</li>
+        </ul>
+        <details>
+            <summary class="text-white-72">View as table</summary>
+            <div class="table-responsive mt-2">
+                <table class="table table-sm align-middle">
+                    <caption class="visually-hidden">Transactions and flagged transactions over time</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">@(data.Granularity == TrendGranularity.Day ? "Day" : "Week starting")</th>
+                            <th scope="col" class="text-end">Transactions</th>
+                            <th scope="col" class="text-end">Flagged</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var point in data.Trend)
+                        {
+                            <tr>
+                                <td>@QueryParse.Format(point.Start)</td>
+                                <td class="text-end">@point.Total</td>
+                                <td class="text-end">@point.Flagged</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-6">
+            <div class="demo-box p-4 h-100">
+                <h2 class="h5 text-white mb-3">Top rules triggered</h2>
+                @if (data.TopRules.Count == 0)
+                {
+                    <p class="text-white-56 mb-0">No rules were triggered in this range.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <caption class="visually-hidden">Top rules triggered</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Rule</th>
+                                    <th scope="col" class="text-end">Flags</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var rule in data.TopRules)
+                                {
+                                    <tr data-rule="@rule.Code" data-count="@rule.Count">
+                                        <td>@rule.Name <span class="text-white-56">(@rule.Code)</span></td>
+                                        <td class="text-end">@rule.Count</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="demo-box p-4 h-100">
+                <h2 class="h5 text-white mb-3">Top flagged accounts</h2>
+                @if (data.TopAccounts.Count == 0)
+                {
+                    <p class="text-white-56 mb-0">No accounts were flagged in this range.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <caption class="visually-hidden">Top flagged accounts</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Account</th>
+                                    <th scope="col" class="text-end">Flagged transactions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var account in data.TopAccounts)
+                                {
+                                    <tr data-account="@account.AccountId" data-count="@account.FlaggedCount">
+                                        <td><a asp-controller="Transactions" asp-action="Index" asp-route-search="@account.AccountId">@account.AccountId</a></td>
+                                        <td class="text-end">@account.FlaggedCount</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}

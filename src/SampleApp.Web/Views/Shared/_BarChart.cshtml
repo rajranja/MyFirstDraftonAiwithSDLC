@@ -1,0 +1,17 @@
+@using System.Globalization
+@model BarChartViewModel
+@* Horizontal bars drawn as SVG shapes (no script, no inline style). The number sits beside each bar, so the values are readable without colour. *@
+<div class="chart-rows">
+    @foreach (var row in Model.Rows)
+    {
+        var width = (row.Value * 100.0 / Model.Max).ToString("0.##", CultureInfo.InvariantCulture);
+        <div class="chart-row" data-chart="@Model.Chart" data-key="@row.Key" data-value="@row.Value">
+            <span class="chart-label">@row.Label</span>
+            <svg class="chart-bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="@row.Label: @row.Value">
+                <rect class="chart-track" x="0" y="0" width="100" height="8" />
+                <rect class="@row.CssClass" x="0" y="0" width="@width" height="8" />
+            </svg>
+            <span class="chart-value">@row.Value.ToString("N0", CultureInfo.InvariantCulture)</span>
+        </div>
+    }
+</div>
